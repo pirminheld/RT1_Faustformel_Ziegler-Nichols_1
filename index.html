@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RT1 – Ziegler-Nichols Faustformel, Variante 1</title>
+  <style>
+    :root{
+      --bg:#f4f7fb; --card:#ffffff; --primary:#163a63; --primary2:#2f5f96;
+      --accent:#d9e6f5; --accent2:#eef5ff; --text:#1f2937; --muted:#6b7280;
+      --ok:#1f7a4d; --warn:#b45309; --bad:#b91c1c; --border:#d8e0ea;
+      --shadow:0 12px 30px rgba(0,0,0,.08); --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#eef3f9 0%,#f8fafc 100%);color:var(--text);}
+    header{position:relative;background:linear-gradient(135deg,var(--primary),var(--primary2));color:white;padding:34px 220px 34px 32px;box-shadow:var(--shadow);}
+    header h1{margin:0;font-size:clamp(1.6rem,3vw,2.6rem);line-height:1.15}
+    header p{margin:12px 0 0;font-size:1.05rem;opacity:.95;max-width:920px}
+    .brand{position:absolute;right:24px;top:18px;display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.12);padding:10px;border-radius:16px;backdrop-filter:blur(4px)}
+    .brand img{height:74px;width:auto;object-fit:contain;background:white;border-radius:10px;padding:4px}
+    .wrap{max-width:1180px;margin:26px auto;padding:0 18px 70px}
+    .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-bottom:20px}
+    .card h2{margin:0 0 12px;color:var(--primary);font-size:1.45rem}
+    .card h3{margin:20px 0 8px;color:var(--primary);font-size:1.12rem}
+    .muted{color:var(--muted)}
+    .formula{font-family:Consolas,Monaco,monospace;background:var(--accent2);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0;font-size:1.05rem;line-height:1.6;overflow-x:auto}
+    .pill{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--accent);color:var(--primary);font-weight:bold;font-size:.9rem;margin:2px}
+    .step{display:flex;gap:12px;align-items:flex-start;margin:12px 0;padding:12px;border-left:5px solid var(--primary2);background:#f8fbff;border-radius:12px}
+    .nr{min-width:32px;height:32px;border-radius:50%;background:var(--primary);color:white;display:flex;align-items:center;justify-content:center;font-weight:bold}
+    label{display:block;font-weight:bold;margin:12px 0 6px}
+    input[type=range]{width:100%}
+    input[type=number],select{width:100%;padding:10px;border:1px solid var(--border);border-radius:12px;font-size:1rem;background:white}
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .result{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+    .result .box{background:#f8fbff;border:1px solid var(--border);border-radius:14px;padding:13px;text-align:center}
+    .box b{display:block;color:var(--primary);font-size:1.35rem;margin-top:6px}
+    .canvasBox{background:#fff;border:1px solid var(--border);border-radius:16px;padding:10px;overflow:hidden}
+    svg{width:100%;height:auto;display:block}
+    .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+    button{border:0;background:var(--primary);color:white;border-radius:999px;padding:10px 15px;font-weight:bold;cursor:pointer;box-shadow:0 6px 14px rgba(22,58,99,.18)}
+    button.secondary{background:#e5edf7;color:var(--primary);box-shadow:none}
+    .quiz .q{padding:14px;background:#f8fbff;border:1px solid var(--border);border-radius:14px;margin:12px 0}
+    .quiz button{display:block;width:100%;margin:8px 0;text-align:left;border-radius:12px;background:white;color:var(--text);border:1px solid var(--border);box-shadow:none}
+    .quiz button.correct{background:#e8f7ef;border-color:#9ad4b4;color:var(--ok)}
+    .quiz button.wrong{background:#fdecec;border-color:#f3aaa5;color:var(--bad)}
+    .feedback{font-weight:bold;margin-top:8px;min-height:22px}
+    table{width:100%;border-collapse:collapse;margin-top:10px;background:white;border-radius:14px;overflow:hidden}
+    th,td{border:1px solid var(--border);padding:10px;text-align:left} th{background:var(--accent);color:var(--primary)}
+    details{border:1px solid var(--border);border-radius:14px;padding:12px;background:#fbfdff;margin-top:10px}
+    summary{font-weight:bold;color:var(--primary);cursor:pointer}
+    footer{position:fixed;right:16px;bottom:12px;font-size:.9rem;background:white;border:1px solid var(--border);border-radius:999px;padding:8px 12px;box-shadow:var(--shadow)}
+    footer a{color:var(--primary);text-decoration:none;font-weight:bold}
+    @media(max-width:900px){header{padding-right:32px;padding-top:130px}.brand{left:24px;right:auto}.grid{grid-template-columns:1fr}.controls,.result{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="FTS_logo.png" alt="FTS-Logo" onerror="this.style.display='none'">
+    <img src="QRCode.png" alt="QR-Code" onerror="this.style.display='none'">
+  </div>
+  <h1>RT1: Faustformel nach Ziegler-Nichols – Variante 1</h1>
+  <p>Interaktive Übersicht zur Reglereinstellung aus der Sprungantwort einer Strecke mit Ausgleich.</p>
+</header>
+
+<main class="wrap">
+  <section class="grid">
+    <div>
+      <div class="card">
+        <h2>1. Grundidee</h2>
+        <p>Bei der <b>Ziegler-Nichols-Methode Variante 1</b> wird die Strecke zunächst <b>ohne Regler</b> betrachtet. Aus der Sprungantwort werden zwei Kennwerte abgelesen:</p>
+        <p><span class="pill">Verzugszeit Tu</span> <span class="pill">Ausgleichszeit Tg</span> <span class="pill">Streckenverstärkung Ks</span></p>
+        <div class="formula">
+          Tu = Verzugszeit &nbsp;&nbsp; | &nbsp;&nbsp; Tg = Ausgleichszeit &nbsp;&nbsp; | &nbsp;&nbsp; Ks = Δx / Δy
+        </div>
+        <p class="muted">Die Methode liefert Startwerte. In der Praxis werden die Werte danach meist nachoptimiert.</p>
+      </div>
+
+      <div class="card">
+        <h2>2. Vorgehen am Diagramm</h2>
+        <div class="step"><div class="nr">1</div><div><b>Eingangssprung auf die Strecke geben.</b><br>Die Stellgröße y wird sprunghaft verändert.</div></div>
+        <div class="step"><div class="nr">2</div><div><b>Sprungantwort x(t) aufzeichnen.</b><br>Die Regelgröße nähert sich verzögert dem Endwert.</div></div>
+        <div class="step"><div class="nr">3</div><div><b>Wendetangente einzeichnen.</b><br>Die Tangente wird <b>im Wendepunkt</b> der S-förmigen Sprungantwort angelegt. Dort hat die Kurve ihre größte Steigung.</div></div>
+        <div class="step"><div class="nr">4</div><div><b>Tu und Tg ablesen.</b><br>Tu ist der Abstand vom Sprungbeginn bis zum Schnittpunkt der Wendetangente mit der Zeitachse. Tg ist der Abstand vom Schnittpunkt mit der Zeitachse bis zum Schnittpunkt derselben Tangente mit dem Endwert.</div></div>
+      </div>
+
+      <div class="card">
+        <h2>3. Faustformeln</h2>
+        <table>
+          <thead><tr><th>Regler</th><th>K<sub>PR</sub></th><th>T<sub>N</sub></th><th>T<sub>V</sub></th></tr></thead>
+          <tbody>
+            <tr><td>P</td><td>0,3 · Tg / (Ks · Tu)</td><td>–</td><td>–</td></tr>
+            <tr><td>PI</td><td>0,35 · Tg / (Ks · Tu)</td><td>1,2 · Tg</td><td>–</td></tr>
+            <tr><td>PID</td><td>0,6 · Tg / (Ks · Tu)</td><td>1,0 · Tg</td><td>0,5 · Tu</td></tr>
+          </tbody>
+        </table>
+        <details>
+          <summary>Was bedeuten TN und TV?</summary>
+          <p><b>T<sub>N</sub></b> ist die <b>Nachstellzeit</b> des I-Anteils. Ein kleineres T<sub>N</sub> bedeutet stärkere Integralwirkung.</p>
+          <p><b>T<sub>V</sub></b> ist die <b>Vorhaltezeit</b> des D-Anteils. Sie beschreibt, wie stark der Regler auf Änderungen bzw. die Steigung reagiert.</p>
+        </details>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Interaktiver Rechner</h2>
+        <p>Verändern Sie die Streckenkennwerte und beobachten Sie die resultierenden Reglereinstellungen. Die Grafik zeigt eine <b>S-förmige Sprungantwort</b>; die Wendetangente liegt korrekt im markierten Wendepunkt.</p>
+        <div class="controls">
+          <div><label for="tu">Tu – Verzugszeit [s]: <span id="tuVal">2.0</span></label><input id="tu" type="range" min="0.2" max="20" step="0.1" value="2"></div>
+          <div><label for="tg">Tg – Ausgleichszeit [s]: <span id="tgVal">10.0</span></label><input id="tg" type="range" min="1" max="80" step="0.5" value="10"></div>
+          <div><label for="ks">Ks – Streckenverstärkung: <span id="ksVal">1.0</span></label><input id="ks" type="range" min="0.1" max="5" step="0.1" value="1"></div>
+          <div><label for="type">Reglertyp</label><select id="type"><option>P</option><option selected>PI</option><option>PID</option></select></div>
+        </div>
+        <div class="result">
+          <div class="box">K<sub>PR</sub><b id="kprOut">1.75</b></div>
+          <div class="box">T<sub>N</sub><b id="tnOut">12.00 s</b></div>
+          <div class="box">T<sub>V</sub><b id="tvOut">–</b></div>
+        </div>
+        <div class="canvasBox" style="margin-top:16px"><svg id="plot" viewBox="0 0 620 360" aria-label="Sprungantwort"></svg></div>
+        <div class="btnrow"><button onclick="setExample(2,10,1,'PI')">Beispiel PI</button><button onclick="setExample(4,24,0.8,'PID')" class="secondary">träge Strecke</button><button onclick="setExample(1,8,2,'P')" class="secondary">schnelle Strecke</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card quiz">
+    <h2>4. Verständnischeck</h2>
+    <div class="q" data-answer="b"><b>Frage 1:</b> Wo wird die Tangente bei Ziegler-Nichols Variante 1 angelegt?
+      <button data-choice="a">Am Anfang der Sprungantwort</button><button data-choice="b">Im Wendepunkt der S-förmigen Sprungantwort</button><button data-choice="c">Am Endwert der Sprungantwort</button><div class="feedback"></div></div>
+    <div class="q" data-answer="c"><b>Frage 2:</b> Welche Größe beschreibt die I-Wirkung beim PI- oder PID-Regler?
+      <button data-choice="a">Tv</button><button data-choice="b">Ks</button><button data-choice="c">Tn</button><div class="feedback"></div></div>
+    <div class="q" data-answer="a"><b>Frage 3:</b> Warum sind die Ziegler-Nichols-Werte kritisch zu betrachten?
+      <button data-choice="a">Sie sind Startwerte und können zu Überschwingen führen.</button><button data-choice="b">Sie gelten nur für reine P-Regler.</button><button data-choice="c">Sie benötigen keine Messung der Strecke.</button><div class="feedback"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Merksatz</h2>
+    <p><b>Ziegler-Nichols Variante 1</b> nutzt die Sprungantwort der Strecke. Aus <b>Tu</b>, <b>Tg</b> und <b>Ks</b> werden Faustwerte für P-, PI- oder PID-Regler bestimmt. Die Einstellung ist meist dynamisch, aber nicht automatisch optimal.</p>
+  </section>
+</main>
+<footer><a href="impressum.html">Impressum</a></footer>
+
+<script>
+const tu=document.getElementById('tu'), tg=document.getElementById('tg'), ks=document.getElementById('ks'), type=document.getElementById('type');
+function fmt(x,n=2){return Number(x).toFixed(n).replace('.',',')}
+function update(){
+  const Tu=+tu.value, Tg=+tg.value, Ks=+ks.value, typ=type.value;
+  tuVal.textContent=Tu.toFixed(1); tgVal.textContent=Tg.toFixed(1); ksVal.textContent=Ks.toFixed(1);
+  let Kpr,Tn='–',Tv='–';
+  if(typ==='P'){Kpr=0.3*Tg/(Ks*Tu)}
+  if(typ==='PI'){Kpr=0.35*Tg/(Ks*Tu); Tn=(1.2*Tg).toFixed(2)+' s'}
+  if(typ==='PID'){Kpr=0.6*Tg/(Ks*Tu); Tn=(1.0*Tg).toFixed(2)+' s'; Tv=(0.5*Tu).toFixed(2)+' s'}
+  kprOut.textContent=fmt(Kpr,2); tnOut.textContent=Tn.replace('.',','); tvOut.textContent=Tv.replace('.',',');
+  draw(Tu,Tg,Ks);
+}
+function sx(x, xmax){return 70+x*480/xmax}
+function sy(y,Ks){return 300-y*210/(Ks*1.15)}
+function draw(Tu,Tg,Ks){
+  const svg=document.getElementById('plot'); svg.innerHTML='';
+  const xmax=Math.max(18, Tu + 1.65*Tg), yEnd=Ks;
+  const tW = Tu + Tg/2;              // Wendepunkt
+  const m = Ks/Tg;                   // Steigung der Wendetangente
+  const yW = Ks/2;                   // S-Kurve bei Wendepunkt
+  function X(t){return sx(t,xmax)}
+  function Y(y){return sy(y,Ks)}
+  function line(x1,y1,x2,y2,col='#1f2937',dash='',w=2){return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''}/>`}
+  function text(x,y,t,size=14,anchor='start',col='#1f2937'){return `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${col}">${t}</text>`}
+
+  // S-förmige Beispielantwort. Der Parameter ist so gewählt, dass die Tangente im Wendepunkt
+  // die Zeitachse bei Tu und den Endwert bei Tu+Tg schneidet.
+  let path='';
+  for(let i=0;i<=220;i++){
+    const t=i*xmax/220;
+    const y=yEnd/(1+Math.exp(-4*(t-tW)/Tg));
+    path+=(i?'L':'M')+X(t)+' '+Y(y)+' ';
+  }
+
+  const yAxis=300, yTop=Y(yEnd);
+  const xTu=X(Tu), xTgEnd=X(Tu+Tg), xW=X(tW), yWpx=Y(yW);
+  const tangentY0=Y(0), tangentY1=Y(yEnd);
+
+  svg.innerHTML=`
+    <rect x="0" y="0" width="620" height="360" fill="#ffffff"/>
+    ${line(70,300,570,300,'#374151')} ${line(70,300,70,40,'#374151')}
+    ${text(545,324,'t')} ${text(35,55,'x(t)')}
+    ${line(70,yTop,570,yTop,'#9ca3af','6 6')} ${text(78,yTop-8,'Endwert')}
+
+    <path d="${path}" fill="none" stroke="#163a63" stroke-width="4"/>
+
+    ${line(xTu,tangentY0,xTgEnd,tangentY1,'#b45309','',2)}
+    <circle cx="${xW}" cy="${yWpx}" r="5" fill="#b45309"/>
+    ${text(xW+10,yWpx-10,'Wendepunkt',13,'start','#b45309')}
+    ${text((xTu+xTgEnd)/2+12,(tangentY0+tangentY1)/2+10,'Wendetangente',13,'start','#b45309')}
+
+    ${line(xTu,300,xTu,40,'#2f5f96','5 5')} ${line(xTgEnd,300,xTgEnd,40,'#2f5f96','5 5')}
+    ${line(xW,300,xW,yWpx,'#b45309','3 5',1.5)}
+
+    <path d="M ${X(0)} 325 L ${xTu} 325" stroke="#b91c1c" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M ${xTu} 342 L ${xTgEnd} 342" stroke="#1f7a4d" stroke-width="3" marker-end="url(#arrow2)"/>
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/></marker>
+      <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f7a4d"/></marker>
+    </defs>
+    ${text((X(0)+xTu)/2,320,'Tu',16,'middle')} ${text((xTu+xTgEnd)/2,338,'Tg',16,'middle')}
+    ${text(xTu,292,'Schnitt mit Zeitachse',11,'middle','#2f5f96')}
+    ${text(xTgEnd,52,'Schnitt mit Endwert',11,'middle','#2f5f96')}
+  `;
+}
+function setExample(a,b,c,d){tu.value=a;tg.value=b;ks.value=c;type.value=d;update()}
+[tu,tg,ks,type].forEach(e=>e.addEventListener('input',update)); update();
+document.querySelectorAll('.quiz .q button').forEach(btn=>btn.addEventListener('click',()=>{
+  const q=btn.closest('.q'), ok=q.dataset.answer===btn.dataset.choice;
+  q.querySelectorAll('button').forEach(b=>b.classList.remove('correct','wrong'));
+  btn.classList.add(ok?'correct':'wrong');
+  q.querySelector('.feedback').textContent=ok?'Richtig.':'Noch einmal überlegen.';
+}));
+</script>
+</body>
+</html>
